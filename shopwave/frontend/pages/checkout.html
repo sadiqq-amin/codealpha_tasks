@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — ShopWave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/main.css" />
+</head>
+<body>
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="/" class="logo">Shop<span>Wave</span></a>
+    <div class="nav-links">
+      <a href="/pages/shop.html" class="nav-link">Shop</a>
+      <a href="/pages/cart.html" class="cart-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="cart-count" id="cartCount">0</span>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="/">Home</a> <span>›</span> <a href="/pages/cart.html">Cart</a> <span>›</span> <span>Checkout</span></div>
+    <h1>Checkout</h1>
+  </div>
+</div>
+
+<div class="container">
+  <div id="checkoutContent"><div class="spinner"></div></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="authModal" class="modal-overlay" onclick="closeAuthModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="modal-tab" onclick="switchTab('register')">Create Account</button>
+    </div>
+    <div id="loginForm">
+      <h2 class="modal-title">Welcome back</h2>
+      <input type="email" id="loginEmail" placeholder="Email address" class="input" />
+      <input type="password" id="loginPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitLogin()">Sign In</button>
+      <p class="modal-hint">Demo: jane@example.com / user123</p>
+    </div>
+    <div id="registerForm" style="display:none">
+      <h2 class="modal-title">Create account</h2>
+      <input type="text" id="regName" placeholder="Full name" class="input" />
+      <input type="email" id="regEmail" placeholder="Email address" class="input" />
+      <input type="password" id="regPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/components.js"></script>
+<script>
+  let cartItems = [];
+  let selectedPayment = 'Card';
+
+  async function loadCheckout() {
+    const el = document.getElementById('checkoutContent');
+    if (!auth.isLoggedIn()) {
+      el.innerHTML = `<div class="empty-cart" style="padding-top:48px;"><div class="empty-icon">🔒</div><h2>Sign in to checkout</h2><button class="btn-primary" onclick="openModal('authModal')">Sign In</button></div>`;
+      return;
+    }
+    cartItems = await cartStore.get();
+    if (!cartItems || cartItems.length === 0) {
+      el.innerHTML = `<div class="empty-cart" style="padding-top:48px;"><div class="empty-icon">🛒</div><h2>Your cart is empty</h2><a href="/pages/shop.html" class="btn-primary">Shop Now</a></div>`;
+      return;
+    }
+
+    let subtotal = cartItems.reduce((s, i) => s + (i.product?.price || 0) * i.quantity, 0);
+    const shipping = subtotal > 50 ? 0 : 9.99;
+    const tax = subtotal * 0.08;
+    const total = subtotal + shipping + tax;
+    const user = auth.user;
+
+    el.innerHTML = `
+      <div class="checkout-layout">
+        <div class="checkout-form-section">
+          <div class="form-section">
+            <h3>📦 Shipping Address</h3>
+            <input type="text" class="input" id="shipName" placeholder="Full name" value="${user?.name || ''}" />
+            <input type="email" class="input" id="shipEmail" placeholder="Email address" value="${user?.email || ''}" />
+            <input type="text" class="input" id="shipStreet" placeholder="Street address" />
+            <div class="form-row">
+              <input type="text" class="input" id="shipCity" placeholder="City" />
+              <input type="text" class="input" id="shipState" placeholder="State" />
+            </div>
+            <div class="form-row">
+              <input type="text" class="input" id="shipZip" placeholder="ZIP / Postal code" />
+              <input type="text" class="input" id="shipCountry" placeholder="Country" value="United States" />
+            </div>
+          </div>
+          <div class="form-section">
+            <h3>💳 Payment Method</h3>
+            <div class="payment-method">
+              <div class="payment-option selected" onclick="selectPayment('Card', this)">💳 Credit Card</div>
+              <div class="payment-option" onclick="selectPayment('PayPal', this)">🅿️ PayPal</div>
+              <div class="payment-option" onclick="selectPayment('Apple Pay', this)">🍎 Apple Pay</div>
+            </div>
+            <p style="font-size:0.8rem;color:var(--ink-light);margin-top:12px;">🔒 This is a demo — no real payment will be processed.</p>
+          </div>
+        </div>
+        <div>
+          <div class="order-summary">
+            <h3>Order Summary</h3>
+            ${cartItems.map(i => i.product ? `
+              <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
+                <img src="${i.product.image}" style="width:52px;height:52px;border-radius:8px;object-fit:cover;" />
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:0.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i.product.name}</div>
+                  <div style="font-size:0.8rem;color:var(--ink-light);">Qty: ${i.quantity}</div>
+                </div>
+                <span style="font-weight:600;white-space:nowrap;">${formatCurrency(i.product.price * i.quantity)}</span>
+              </div>
+            ` : '').join('')}
+            <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px;">
+              <div class="summary-row"><span>Subtotal</span><span>${formatCurrency(subtotal)}</span></div>
+              <div class="summary-row"><span>Shipping</span><span>${shipping === 0 ? '<span style="color:var(--success)">Free</span>' : formatCurrency(shipping)}</span></div>
+              <div class="summary-row"><span>Tax (8%)</span><span>${formatCurrency(tax)}</span></div>
+              <div class="summary-row total"><span>Total</span><span>${formatCurrency(total)}</span></div>
+            </div>
+            <button class="btn-primary full-width" style="margin-top:20px;" onclick="placeOrder()">
+              Place Order — ${formatCurrency(total)}
+            </button>
+            <a href="/pages/cart.html" style="display:block;text-align:center;margin-top:12px;color:var(--ink-light);font-size:0.85rem;">← Back to cart</a>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function selectPayment(method, el) {
+    selectedPayment = method;
+    document.querySelectorAll('.payment-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+
+  async function placeOrder() {
+    const name = document.getElementById('shipName').value.trim();
+    const email = document.getElementById('shipEmail').value.trim();
+    const street = document.getElementById('shipStreet').value.trim();
+    const city = document.getElementById('shipCity').value.trim();
+    const state = document.getElementById('shipState').value.trim();
+    const zip = document.getElementById('shipZip').value.trim();
+    const country = document.getElementById('shipCountry').value.trim();
+
+    if (!name || !email || !street || !city || !zip || !country) {
+      showToast('Please fill in all shipping fields', 'error');
+      return;
+    }
+
+    const btn = document.querySelector('[onclick="placeOrder()"]');
+    btn.textContent = 'Processing…';
+    btn.disabled = true;
+
+    const items = cartItems.filter(i => i.product).map(i => ({
+      product: i.product._id,
+      name: i.product.name,
+      image: i.product.image,
+      price: i.product.price,
+      quantity: i.quantity
+    }));
+
+    const res = await api.post('/orders', {
+      items,
+      shippingAddress: { name, email, street, city, state, zip, country },
+      paymentMethod: selectedPayment
+    });
+
+    if (res.error || res.message && !res._id) {
+      showToast(res.message || 'Order failed. Please try again.', 'error');
+      btn.textContent = 'Place Order';
+      btn.disabled = false;
+      return;
+    }
+
+    await cartStore.clear();
+    showToast('Order placed successfully! 🎉');
+    setTimeout(() => window.location.href = `/pages/orders.html`, 1200);
+  }
+
+  updateNavAuth();
+  updateCartBadge();
+  loadCheckout();
+</script>
+</body>
+</html>

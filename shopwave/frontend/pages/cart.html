@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cart — ShopWave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/main.css" />
+</head>
+<body>
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="/" class="logo">Shop<span>Wave</span></a>
+    <div class="nav-links">
+      <a href="/pages/shop.html" class="nav-link">Shop</a>
+      <a href="#" class="nav-link" id="authNavLink" onclick="handleAuthNav(event)">Sign In</a>
+      <a href="/pages/cart.html" class="cart-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="cart-count" id="cartCount">0</span>
+      </a>
+      <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="mobileMenu">
+    <a href="/pages/shop.html">Shop</a>
+    <a href="#" id="mobileAuthLink" onclick="handleAuthNav(event)">Sign In</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="/">Home</a> <span>›</span> <span>Cart</span></div>
+    <h1>Shopping Cart</h1>
+  </div>
+</div>
+
+<div class="container">
+  <div id="cartContent">
+    <div class="spinner"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="authModal" class="modal-overlay" onclick="closeAuthModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="modal-tab" onclick="switchTab('register')">Create Account</button>
+    </div>
+    <div id="loginForm">
+      <h2 class="modal-title">Welcome back</h2>
+      <input type="email" id="loginEmail" placeholder="Email address" class="input" />
+      <input type="password" id="loginPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitLogin()">Sign In</button>
+      <p class="modal-hint">Demo: jane@example.com / user123</p>
+    </div>
+    <div id="registerForm" style="display:none">
+      <h2 class="modal-title">Create account</h2>
+      <input type="text" id="regName" placeholder="Full name" class="input" />
+      <input type="email" id="regEmail" placeholder="Email address" class="input" />
+      <input type="password" id="regPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/components.js"></script>
+<script>
+  async function loadCart() {
+    const content = document.getElementById('cartContent');
+    if (!auth.isLoggedIn()) {
+      content.innerHTML = `
+        <div class="empty-cart" style="padding-top:48px;">
+          <div class="empty-icon">🔒</div>
+          <h2>Sign in to view your cart</h2>
+          <p>Please sign in to manage your shopping cart.</p>
+          <button class="btn-primary" onclick="openModal('authModal')">Sign In</button>
+        </div>`;
+      return;
+    }
+
+    const items = await cartStore.get();
+    updateCartBadge();
+
+    if (!items || items.length === 0) {
+      content.innerHTML = `
+        <div class="empty-cart" style="padding-top:48px;">
+          <div class="empty-icon">🛒</div>
+          <h2>Your cart is empty</h2>
+          <p>Looks like you haven't added anything yet.</p>
+          <a href="/pages/shop.html" class="btn-primary">Start Shopping</a>
+        </div>`;
+      return;
+    }
+
+    let subtotal = 0;
+    const itemsHtml = items.map(item => {
+      const p = item.product;
+      if (!p) return '';
+      const lineTotal = p.price * item.quantity;
+      subtotal += lineTotal;
+      return `
+        <div class="cart-item" id="item-${item._id}">
+          <div class="cart-item-img">
+            <a href="/pages/product.html?id=${p._id}">
+              <img src="${p.image}" alt="${p.name}" onerror="this.src='https://via.placeholder.com/100?text=?'" />
+            </a>
+          </div>
+          <div>
+            <div class="cart-item-name"><a href="/pages/product.html?id=${p._id}" style="color:inherit">${p.name}</a></div>
+            <div class="cart-item-price">${formatCurrency(p.price)} each</div>
+          </div>
+          <div class="cart-item-qty">
+            <button class="qty-btn" onclick="updateQty('${item._id}', ${item.quantity - 1})">−</button>
+            <span style="min-width:28px;text-align:center;font-weight:600;">${item.quantity}</span>
+            <button class="qty-btn" onclick="updateQty('${item._id}', ${item.quantity + 1})">+</button>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+            <span style="font-weight:700;font-size:1rem;">${formatCurrency(lineTotal)}</span>
+            <button class="remove-btn" onclick="removeItem('${item._id}')">Remove</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    const shipping = subtotal > 50 ? 0 : 9.99;
+    const tax = subtotal * 0.08;
+    const total = subtotal + shipping + tax;
+
+    content.innerHTML = `
+      <div class="cart-layout">
+        <div>
+          <div class="cart-items-list">${itemsHtml}</div>
+          <div style="margin-top:20px;display:flex;justify-content:space-between;align-items:center;">
+            <a href="/pages/shop.html" style="color:var(--accent);font-weight:600;font-size:0.9rem;">← Continue Shopping</a>
+            <button onclick="clearAll()" style="color:var(--ink-light);font-size:0.85rem;text-decoration:underline;">Clear Cart</button>
+          </div>
+        </div>
+        <div class="order-summary">
+          <h3>Order Summary</h3>
+          <div class="summary-row"><span>Subtotal</span><span>${formatCurrency(subtotal)}</span></div>
+          <div class="summary-row"><span>Shipping</span><span>${shipping === 0 ? '<span style="color:var(--success)">Free</span>' : formatCurrency(shipping)}</span></div>
+          <div class="summary-row"><span>Tax (8%)</span><span>${formatCurrency(tax)}</span></div>
+          <div class="summary-row total"><span>Total</span><span>${formatCurrency(total)}</span></div>
+          ${subtotal < 50 && subtotal > 0 ? `<p style="font-size:0.8rem;color:var(--accent);margin-top:8px;">Add ${formatCurrency(50-subtotal)} more for free shipping!</p>` : ''}
+          <a href="/pages/checkout.html" class="btn-primary full-width" style="margin-top:20px;text-align:center;">Proceed to Checkout →</a>
+          <div style="display:flex;justify-content:center;gap:12px;margin-top:16px;font-size:1.4rem;" title="Secure checkout">🔒 🛡️ 💳</div>
+        </div>
+      </div>`;
+  }
+
+  async function updateQty(itemId, qty) {
+    if (qty <= 0) { removeItem(itemId); return; }
+    const res = await cartStore.updateItem(itemId, qty);
+    if (res && !res.error) loadCart();
+    else showToast('Could not update quantity', 'error');
+  }
+
+  async function removeItem(itemId) {
+    const el = document.getElementById('item-' + itemId);
+    if (el) { el.style.opacity = '0.4'; el.style.pointerEvents = 'none'; }
+    await cartStore.remove(itemId);
+    loadCart();
+    showToast('Item removed');
+  }
+
+  async function clearAll() {
+    if (!confirm('Clear your entire cart?')) return;
+    await cartStore.clear();
+    loadCart();
+    showToast('Cart cleared');
+  }
+
+  updateNavAuth();
+  loadCart();
+</script>
+</body>
+</html>

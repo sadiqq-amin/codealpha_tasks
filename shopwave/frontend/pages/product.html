@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product — ShopWave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <style>
+    .related-section { padding: 64px 0; background: var(--paper-2); }
+    .review-list { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+    .review-card { background: var(--paper-2); border-radius: var(--radius); padding: 18px; }
+    .review-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .review-author { font-weight: 600; font-size: 0.9rem; }
+    .review-comment { color: var(--ink-light); font-size: 0.9rem; line-height: 1.6; }
+    .add-review { background: white; border-radius: var(--radius-lg); padding: 24px; border: 1px solid var(--border); margin-top: 24px; }
+    .add-review h4 { font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 16px; }
+    .star-select { display: flex; gap: 6px; margin-bottom: 14px; }
+    .star-btn { font-size: 1.4rem; cursor: pointer; color: var(--paper-3); transition: color 0.15s; }
+    .star-btn.active { color: #f59e0b; }
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="/" class="logo">Shop<span>Wave</span></a>
+    <div class="nav-search">
+      <input type="text" placeholder="Search products…" autocomplete="off" />
+      <button><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button>
+    </div>
+    <div class="nav-links">
+      <a href="/pages/shop.html" class="nav-link">Shop</a>
+      <a href="#" class="nav-link" id="authNavLink" onclick="handleAuthNav(event)">Sign In</a>
+      <a href="/pages/cart.html" class="cart-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="cart-count" id="cartCount">0</span>
+      </a>
+      <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="mobileMenu">
+    <a href="/pages/shop.html">Shop</a>
+    <a href="/pages/cart.html">Cart</a>
+    <a href="#" id="mobileAuthLink" onclick="handleAuthNav(event)">Sign In</a>
+  </div>
+</nav>
+
+<div style="padding-top:68px;">
+  <div class="container">
+    <div class="breadcrumb" style="padding-top:24px;">
+      <a href="/">Home</a> <span>›</span>
+      <a href="/pages/shop.html">Shop</a> <span>›</span>
+      <span id="breadcrumbName">Product</span>
+    </div>
+    <div class="detail-grid" id="productDetail">
+      <div class="spinner"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Reviews -->
+<div class="container" style="padding-bottom:64px;">
+  <h2 class="section-title" style="margin-bottom:8px;">Customer Reviews</h2>
+  <div id="reviewsSection"></div>
+</div>
+
+<!-- Related -->
+<section class="related-section">
+  <div class="container">
+    <div class="section-header">
+      <h2 class="section-title">You May Also Like</h2>
+      <a href="/pages/shop.html" class="see-all">Browse all →</a>
+    </div>
+    <div class="products-grid" id="relatedGrid"></div>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+<div id="authModal" class="modal-overlay" onclick="closeAuthModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="modal-tab" onclick="switchTab('register')">Create Account</button>
+    </div>
+    <div id="loginForm">
+      <h2 class="modal-title">Welcome back</h2>
+      <input type="email" id="loginEmail" placeholder="Email address" class="input" />
+      <input type="password" id="loginPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitLogin()">Sign In</button>
+      <p class="modal-hint">Demo: jane@example.com / user123</p>
+    </div>
+    <div id="registerForm" style="display:none">
+      <h2 class="modal-title">Create account</h2>
+      <input type="text" id="regName" placeholder="Full name" class="input" />
+      <input type="email" id="regEmail" placeholder="Email address" class="input" />
+      <input type="password" id="regPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/components.js"></script>
+<script>
+  const productId = new URLSearchParams(location.search).get('id');
+  let selectedRating = 0;
+  let qty = 1;
+
+  if (!productId) window.location.href = '/pages/shop.html';
+
+  async function loadProduct() {
+    const p = await api.get('/products/' + productId);
+    if (!p || p.error || p.message) {
+      document.getElementById('productDetail').innerHTML = '<p>Product not found.</p>';
+      return;
+    }
+    document.title = `${p.name} — ShopWave`;
+    document.getElementById('breadcrumbName').textContent = p.name;
+
+    const discount = p.originalPrice ? Math.round((1-p.price/p.originalPrice)*100) : null;
+    document.getElementById('productDetail').innerHTML = `
+      <div class="detail-img-main">
+        <img src="${p.image}" alt="${p.name}" onerror="this.src='https://via.placeholder.com/600?text=No+Image'" />
+      </div>
+      <div class="detail-info">
+        <span class="detail-category">${p.category} ${p.brand ? '· ' + p.brand : ''}</span>
+        <h1 class="detail-name">${p.name}</h1>
+        <div class="product-rating" style="font-size:1rem">
+          <span class="stars" style="font-size:1.1rem">${starsHtml(p.rating)}</span>
+          <span>${p.rating.toFixed(1)} (${p.numReviews} reviews)</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:14px;">
+          <span class="detail-price">$${p.price.toFixed(2)}</span>
+          ${p.originalPrice ? `<span class="original-price" style="font-size:1.1rem">$${p.originalPrice.toFixed(2)}</span>` : ''}
+          ${discount ? `<span style="background:var(--accent);color:white;padding:3px 10px;border-radius:6px;font-size:0.8rem;font-weight:700;">-${discount}%</span>` : ''}
+        </div>
+        <p class="detail-desc">${p.description}</p>
+        <div>
+          <span class="stock-badge ${p.stock > 0 ? 'in-stock' : 'out-stock'}">
+            ${p.stock > 0 ? `✓ In stock (${p.stock} left)` : '✗ Out of stock'}
+          </span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div class="qty-control">
+            <button class="qty-btn" onclick="changeQty(-1)">−</button>
+            <input type="number" class="qty-input" id="qtyInput" value="1" min="1" max="${p.stock}" onchange="qty=Math.max(1,Math.min(${p.stock},parseInt(this.value)||1));this.value=qty" />
+            <button class="qty-btn" onclick="changeQty(1)">+</button>
+          </div>
+          <button class="btn-primary" onclick="handleAddToCart('${p._id}')" ${p.stock===0?'disabled style=opacity:.5':''}>
+            🛒 Add to Cart
+          </button>
+          <button class="btn-outline" onclick="window.location.href='/pages/cart.html'">View Cart</button>
+        </div>
+        <div style="display:flex;gap:24px;padding-top:8px;border-top:1px solid var(--border);font-size:0.85rem;color:var(--ink-light);">
+          <span>🚚 Free shipping over $50</span>
+          <span>↩️ Free returns</span>
+        </div>
+      </div>
+    `;
+
+    renderReviews(p.reviews || []);
+    loadRelated(p.category, p._id);
+  }
+
+  function changeQty(delta) {
+    const input = document.getElementById('qtyInput');
+    qty = Math.max(1, (qty + delta));
+    input.value = qty;
+  }
+
+  async function handleAddToCart(id) {
+    await addToCart(id, qty);
+  }
+
+  function renderReviews(reviews) {
+    const el = document.getElementById('reviewsSection');
+    const reviewHtml = reviews.length
+      ? reviews.map(r => `
+          <div class="review-card">
+            <div class="review-header">
+              <span class="review-author">${r.name || 'User'}</span>
+              <span class="stars">${starsHtml(r.rating)}</span>
+            </div>
+            <p class="review-comment">${r.comment || ''}</p>
+          </div>
+        `).join('')
+      : '<p style="color:var(--ink-light);margin-bottom:16px;">No reviews yet. Be the first!</p>';
+
+    el.innerHTML = `
+      <div class="review-list">${reviewHtml}</div>
+      <div class="add-review">
+        <h4>Write a Review</h4>
+        <div class="star-select" id="starSelect">
+          ${[1,2,3,4,5].map(i => `<span class="star-btn" data-val="${i}" onclick="setRating(${i})">★</span>`).join('')}
+        </div>
+        <textarea class="input" id="reviewComment" rows="3" placeholder="Share your experience…" style="resize:vertical;min-height:80px;"></textarea>
+        <button class="btn-primary" onclick="submitReview()">Submit Review</button>
+      </div>
+    `;
+  }
+
+  function setRating(n) {
+    selectedRating = n;
+    document.querySelectorAll('.star-btn').forEach((btn, i) => btn.classList.toggle('active', i < n));
+  }
+
+  async function submitReview() {
+    if (!auth.isLoggedIn()) { openModal('authModal'); return; }
+    if (!selectedRating) return showToast('Please select a rating', 'error');
+    const comment = document.getElementById('reviewComment').value.trim();
+    const res = await api.post(`/products/${productId}/reviews`, { rating: selectedRating, comment });
+    if (res.error || (res.message && res.message !== 'Review added')) return showToast(res.message || 'Could not submit review', 'error');
+    showToast('Review submitted! 🎉');
+    loadProduct();
+  }
+
+  async function loadRelated(category, currentId) {
+    const data = await api.get(`/products?category=${encodeURIComponent(category)}&limit=4`);
+    const grid = document.getElementById('relatedGrid');
+    if (!data || !data.products) return;
+    const filtered = data.products.filter(p => p._id !== currentId).slice(0, 4);
+    grid.innerHTML = filtered.map(p => productCard(p)).join('');
+  }
+
+  updateNavAuth();
+  updateCartBadge();
+  loadProduct();
+</script>
+</body>
+</html>

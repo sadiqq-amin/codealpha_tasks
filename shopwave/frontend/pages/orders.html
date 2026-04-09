@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders — ShopWave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/main.css" />
+</head>
+<body>
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="/" class="logo">Shop<span>Wave</span></a>
+    <div class="nav-links">
+      <a href="/pages/shop.html" class="nav-link">Shop</a>
+      <a href="#" class="nav-link" id="authNavLink" onclick="handleAuthNav(event)">Sign In</a>
+      <a href="/pages/cart.html" class="cart-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="cart-count" id="cartCount">0</span>
+      </a>
+      <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="mobileMenu">
+    <a href="/pages/shop.html">Shop</a>
+    <a href="/pages/cart.html">Cart</a>
+    <a href="#" id="mobileAuthLink" onclick="handleAuthNav(event)">Sign In</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="/">Home</a> <span>›</span> <span>My Orders</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <h1>My Orders</h1>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <a href="/pages/shop.html" class="btn-outline">Continue Shopping</a>
+        <button onclick="handleLogout()" style="padding:10px 22px;border-radius:8px;border:1.5px solid var(--border);font-size:0.9rem;font-weight:500;color:var(--ink-light);cursor:pointer;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--error)';this.style.color='var(--error)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--ink-light)'">Sign Out</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container" style="padding: 48px 0;">
+  <div id="ordersContent"><div class="spinner"></div></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="authModal" class="modal-overlay" onclick="closeAuthModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="modal-tab" onclick="switchTab('register')">Create Account</button>
+    </div>
+    <div id="loginForm">
+      <h2 class="modal-title">Welcome back</h2>
+      <input type="email" id="loginEmail" placeholder="Email address" class="input" />
+      <input type="password" id="loginPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitLogin()">Sign In</button>
+      <p class="modal-hint">Demo: jane@example.com / user123</p>
+    </div>
+    <div id="registerForm" style="display:none">
+      <h2 class="modal-title">Create account</h2>
+      <input type="text" id="regName" placeholder="Full name" class="input" />
+      <input type="email" id="regEmail" placeholder="Email address" class="input" />
+      <input type="password" id="regPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/components.js"></script>
+<script>
+  function handleLogout() { auth.logout(); }
+
+  async function loadOrders() {
+    const el = document.getElementById('ordersContent');
+    if (!auth.isLoggedIn()) {
+      el.innerHTML = `<div class="empty-cart"><div class="empty-icon">🔒</div><h2>Sign in to view orders</h2><button class="btn-primary" onclick="openModal('authModal')">Sign In</button></div>`;
+      return;
+    }
+
+    const orders = await api.get('/orders/mine');
+    if (!orders || orders.error) {
+      el.innerHTML = '<p style="color:var(--ink-light)">Could not load orders.</p>';
+      return;
+    }
+    if (orders.length === 0) {
+      el.innerHTML = `<div class="empty-cart"><div class="empty-icon">📦</div><h2>No orders yet</h2><p>Once you place an order, it'll appear here.</p><a href="/pages/shop.html" class="btn-primary">Start Shopping</a></div>`;
+      return;
+    }
+
+    el.innerHTML = `<div class="orders-list">${orders.map(order => `
+      <div class="order-card">
+        <div class="order-card-header">
+          <div>
+            <div class="order-id">Order <strong>#${order._id.slice(-8).toUpperCase()}</strong></div>
+            <div style="font-size:0.82rem;color:var(--ink-light);margin-top:4px;">${formatDate(order.createdAt)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+            ${orderStatusBadge(order.orderStatus)}
+            <span style="font-weight:700;font-size:1rem;">${formatCurrency(order.total)}</span>
+          </div>
+        </div>
+        <div class="order-card-body">
+          <div class="order-items-preview">
+            ${order.items.slice(0, 4).map(item => `
+              <div class="order-item-thumb" title="${item.name}">
+                <img src="${item.image || ''}" alt="${item.name}" onerror="this.src='https://via.placeholder.com/64?text=?'" />
+              </div>
+            `).join('')}
+            ${order.items.length > 4 ? `<div style="width:64px;height:64px;border-radius:8px;background:var(--paper-2);display:flex;align-items:center;justify-content:center;font-size:0.8rem;color:var(--ink-light);font-weight:600;">+${order.items.length - 4}</div>` : ''}
+          </div>
+          <div style="margin-top:14px;font-size:0.85rem;color:var(--ink-light);">
+            ${order.items.length} item${order.items.length !== 1 ? 's' : ''} · 
+            Shipped to ${order.shippingAddress?.city || 'N/A'}, ${order.shippingAddress?.country || ''} · 
+            Payment: <strong style="color:${order.paymentStatus==='paid'?'var(--success)':'var(--error)'};">${order.paymentStatus}</strong>
+          </div>
+        </div>
+      </div>
+    `).join('')}</div>`;
+  }
+
+  updateNavAuth();
+  updateCartBadge();
+  loadOrders();
+</script>
+</body>
+</html>

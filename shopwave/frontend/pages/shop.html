@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop — ShopWave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/main.css" />
+</head>
+<body>
+
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="/" class="logo">Shop<span>Wave</span></a>
+    <div class="nav-search">
+      <input type="text" id="searchInput" placeholder="Search products…" autocomplete="off" />
+      <button onclick="applySearch()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      </button>
+    </div>
+    <div class="nav-links">
+      <a href="/pages/shop.html" class="nav-link">Shop</a>
+      <a href="#" class="nav-link" id="authNavLink" onclick="handleAuthNav(event)">Sign In</a>
+      <a href="/pages/cart.html" class="cart-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="cart-count" id="cartCount">0</span>
+      </a>
+      <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="mobileMenu">
+    <a href="/pages/shop.html">Shop</a>
+    <a href="/pages/cart.html">Cart</a>
+    <a href="#" id="mobileAuthLink" onclick="handleAuthNav(event)">Sign In</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <div class="breadcrumb"><a href="/">Home</a> <span>›</span> <span>Shop</span></div>
+    <h1>All Products</h1>
+  </div>
+</div>
+
+<div class="container">
+  <div class="shop-layout">
+    <!-- FILTERS -->
+    <aside class="filters-panel">
+      <div class="filter-group">
+        <h3>Category</h3>
+        <div class="filter-options" id="categoryFilters">
+          <label class="filter-option active" data-val="all">
+            <input type="radio" name="category" value="all" checked hidden /> All
+          </label>
+        </div>
+      </div>
+      <div class="filter-group">
+        <h3>Sort By</h3>
+        <div class="filter-options">
+          <label class="filter-option active" data-sort="newest"><input type="radio" name="sort" value="newest" checked hidden /> Newest</label>
+          <label class="filter-option" data-sort="price-asc"><input type="radio" name="sort" value="price-asc" hidden /> Price: Low to High</label>
+          <label class="filter-option" data-sort="price-desc"><input type="radio" name="sort" value="price-desc" hidden /> Price: High to Low</label>
+          <label class="filter-option" data-sort="rating"><input type="radio" name="sort" value="rating" hidden /> Top Rated</label>
+          <label class="filter-option" data-sort="popular"><input type="radio" name="sort" value="popular" hidden /> Most Popular</label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- PRODUCTS -->
+    <div>
+      <div class="results-bar">
+        <p class="results-count" id="resultsCount">Loading…</p>
+      </div>
+      <div class="products-grid" id="productsGrid">
+        <div class="skeleton-grid">
+          <div class="skeleton-card"></div><div class="skeleton-card"></div>
+          <div class="skeleton-card"></div><div class="skeleton-card"></div>
+          <div class="skeleton-card"></div><div class="skeleton-card"></div>
+        </div>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="authModal" class="modal-overlay" onclick="closeAuthModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="modal-tab" onclick="switchTab('register')">Create Account</button>
+    </div>
+    <div id="loginForm">
+      <h2 class="modal-title">Welcome back</h2>
+      <input type="email" id="loginEmail" placeholder="Email address" class="input" />
+      <input type="password" id="loginPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitLogin()">Sign In</button>
+      <p class="modal-hint">Demo: jane@example.com / user123</p>
+    </div>
+    <div id="registerForm" style="display:none">
+      <h2 class="modal-title">Create account</h2>
+      <input type="text" id="regName" placeholder="Full name" class="input" />
+      <input type="email" id="regEmail" placeholder="Email address" class="input" />
+      <input type="password" id="regPassword" placeholder="Password" class="input" />
+      <button class="btn-primary full-width" onclick="submitRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/components.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  let state = {
+    category: params.get('category') || 'all',
+    sort: params.get('sort') || 'newest',
+    search: params.get('search') || '',
+    featured: params.get('featured') === 'true',
+    page: 1
+  };
+
+  if (state.search) document.getElementById('searchInput').value = state.search;
+
+  async function loadCategories() {
+    const cats = await api.get('/products/categories');
+    if (!Array.isArray(cats)) return;
+    const container = document.getElementById('categoryFilters');
+    cats.forEach(cat => {
+      const label = document.createElement('label');
+      label.className = 'filter-option' + (state.category === cat ? ' active' : '');
+      label.dataset.val = cat;
+      label.innerHTML = `<input type="radio" name="category" value="${cat}" hidden />${cat}`;
+      container.appendChild(label);
+    });
+    setupFilters();
+  }
+
+  function setupFilters() {
+    document.querySelectorAll('[data-val]').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('[data-val]').forEach(e => e.classList.remove('active'));
+        el.classList.add('active');
+        state.category = el.dataset.val;
+        state.page = 1;
+        loadProducts();
+      });
+      if (el.dataset.val === state.category) el.classList.add('active');
+    });
+    document.querySelectorAll('[data-sort]').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('[data-sort]').forEach(e => e.classList.remove('active'));
+        el.classList.add('active');
+        state.sort = el.dataset.sort;
+        state.page = 1;
+        loadProducts();
+      });
+      if (el.dataset.sort === state.sort) el.classList.add('active');
+    });
+  }
+
+  async function loadProducts() {
+    const grid = document.getElementById('productsGrid');
+    grid.innerHTML = '<div class="spinner"></div>';
+    const qs = new URLSearchParams({
+      page: state.page, limit: 12, sort: state.sort
+    });
+    if (state.category !== 'all') qs.set('category', state.category);
+    if (state.search) qs.set('search', state.search);
+    if (state.featured) qs.set('featured', 'true');
+
+    const data = await api.get('/products?' + qs);
+    if (!data || data.error || !data.products) {
+      grid.innerHTML = '<p style="padding:40px;color:var(--ink-light)">Could not load products.</p>';
+      return;
+    }
+    document.getElementById('resultsCount').textContent = `${data.total} product${data.total !== 1 ? 's' : ''} found`;
+    grid.innerHTML = data.products.length
+      ? data.products.map(p => productCard(p)).join('')
+      : '<p style="padding:40px;color:var(--ink-light)">No products found.</p>';
+    renderPagination(data.pages, data.page);
+  }
+
+  function renderPagination(pages, current) {
+    const el = document.getElementById('pagination');
+    if (pages <= 1) { el.innerHTML = ''; return; }
+    let html = `<button class="page-btn" onclick="goPage(${current-1})" ${current===1?'disabled':''}>←</button>`;
+    for (let i = 1; i <= pages; i++) {
+      html += `<button class="page-btn ${i===current?'active':''}" onclick="goPage(${i})">${i}</button>`;
+    }
+    html += `<button class="page-btn" onclick="goPage(${current+1})" ${current===pages?'disabled':''}>→</button>`;
+    el.innerHTML = html;
+  }
+
+  function goPage(p) { state.page = p; loadProducts(); window.scrollTo({top: 0, behavior: 'smooth'}); }
+  function applySearch() { state.search = document.getElementById('searchInput').value.trim(); state.page = 1; loadProducts(); }
+  document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') applySearch(); });
+
+  updateNavAuth();
+  updateCartBadge();
+  loadCategories();
+  setupFilters();
+  loadProducts();
+</script>
+</body>
+</html>

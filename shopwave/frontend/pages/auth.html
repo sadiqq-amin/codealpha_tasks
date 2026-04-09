@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — ShopWave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/main.css" />
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-left">
+    <div class="auth-left-content">
+      <a href="/" style="color:white;font-family:var(--font-display);font-size:1.8rem;font-weight:700;display:block;margin-bottom:48px;">Shop<em>Wave</em></a>
+      <h1>Welcome<br/><em>back.</em></h1>
+      <p style="margin-top:16px;">Your cart is waiting. Sign in to continue shopping and track your orders.</p>
+      <div style="margin-top:48px;display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;align-items:center;gap:12px;color:rgba(255,255,255,0.7);font-size:0.9rem;"><span style="font-size:1.2rem;">🚚</span> Free shipping on orders over $50</div>
+        <div style="display:flex;align-items:center;gap:12px;color:rgba(255,255,255,0.7);font-size:0.9rem;"><span style="font-size:1.2rem;">↩️</span> Free & easy returns</div>
+        <div style="display:flex;align-items:center;gap:12px;color:rgba(255,255,255,0.7);font-size:0.9rem;"><span style="font-size:1.2rem;">🔒</span> Secure checkout</div>
+      </div>
+    </div>
+  </div>
+  <div class="auth-right">
+    <div class="auth-box">
+      <div class="modal-tabs">
+        <button class="modal-tab active" onclick="switchTab('login')">Sign In</button>
+        <button class="modal-tab" onclick="switchTab('register')">Create Account</button>
+      </div>
+      <div id="loginForm">
+        <h2>Welcome back</h2>
+        <p style="color:var(--ink-light);margin-bottom:24px;font-size:0.95rem;">Sign in to your ShopWave account</p>
+        <input type="email" id="loginEmail" placeholder="Email address" class="input" />
+        <input type="password" id="loginPassword" placeholder="Password" class="input" />
+        <button class="btn-primary full-width" onclick="submitLogin()">Sign In →</button>
+        <p style="text-align:center;margin-top:16px;font-size:0.82rem;color:var(--ink-light);">Demo credentials:<br/>jane@example.com / user123<br/>admin@shopwave.com / admin123</p>
+      </div>
+      <div id="registerForm" style="display:none">
+        <h2>Create account</h2>
+        <p style="color:var(--ink-light);margin-bottom:24px;font-size:0.95rem;">Join ShopWave today — it's free!</p>
+        <input type="text" id="regName" placeholder="Full name" class="input" />
+        <input type="email" id="regEmail" placeholder="Email address" class="input" />
+        <input type="password" id="regPassword" placeholder="Password (min 6 chars)" class="input" />
+        <button class="btn-primary full-width" onclick="submitRegister()">Create Account →</button>
+      </div>
+      <div id="toast" class="toast"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+  // Redirect if already logged in
+  if (auth.isLoggedIn()) window.location.href = '/pages/orders.html';
+
+  // Check URL for tab param
+  const tab = new URLSearchParams(location.search).get('tab');
+  if (tab === 'register') switchTab('register');
+
+  // Override redirect after login for this page
+  const origSubmitLogin = submitLogin;
+  async function submitLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!email || !password) return showToast('Please fill all fields', 'error');
+    const res = await api.post('/auth/login', { email, password });
+    if (res.error || res.message) return showToast(res.message || res.error, 'error');
+    auth.save(res.token, res.user);
+    showToast(`Welcome back, ${res.user.name.split(' ')[0]}! 👋`);
+    setTimeout(() => window.location.href = '/', 800);
+  }
+
+  const origSubmitRegister = submitRegister;
+  async function submitRegister() {
+    const name = document.getElementById('regName').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const password = document.getElementById('regPassword').value;
+    if (!name || !email || !password) return showToast('Please fill all fields', 'error');
+    if (password.length < 6) return showToast('Password must be at least 6 characters', 'error');
+    const res = await api.post('/auth/register', { name, email, password });
+    if (res.error || res.message) return showToast(res.message || res.error, 'error');
+    auth.save(res.token, res.user);
+    showToast(`Welcome, ${res.user.name.split(' ')[0]}! 🎉`);
+    setTimeout(() => window.location.href = '/', 800);
+  }
+</script>
+</body>
+</html>
